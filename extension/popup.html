@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Telisik</title>
+<style>
+  body{width:300px;margin:0;padding:14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#16181d}
+  h1{font-size:16px;margin:0 0 4px}
+  p{margin:4px 0;color:#4a4f59;font-size:12.5px}
+  button{width:100%;font:inherit;padding:8px;margin-top:8px;border:1px solid #16181d;background:#fff;border-radius:6px;cursor:pointer;min-height:36px}
+  button:hover{background:#f2f2ef}
+  #hasil{margin-top:12px;border-top:1px solid #dcdcd6;padding-top:10px}
+  .lvl{font-weight:700;font-size:16px}
+  .tinggi{color:#b42318}.sedang{color:#b54708}.rendah{color:#067647}
+  ul{padding-left:18px;margin:4px 0}
+</style>
+</head>
+<body>
+  <h1>Telisik</h1>
+  <p>Buka satu unggahan di X, lalu tekan <b>Alt + Shift + T</b> atau tombol di bawah.</p>
+  <button id="cepat">Cek cepat</button>
+  <button id="dalam">Cek mendalam (hingga 30 detik)</button>
+  <div id="hasil"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

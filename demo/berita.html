@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Demo Telisik - Unggahan media</title>
+<style>
+  body{margin:0;background:#f5f5f2;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f1419}
+  .banner{background:#16181d;color:#fff;text-align:center;padding:8px;font-size:13px}
+  main{max-width:600px;margin:0 auto;background:#fff;min-height:100vh;border-left:1px solid #e6e6e1;border-right:1px solid #e6e6e1}
+  article{padding:14px 16px;border-bottom:1px solid #eee}
+  .kepala{display:flex;gap:10px;align-items:center}
+  .avatar{width:40px;height:40px;border-radius:50%;background:#cfd3d8;flex:none}
+  .handle{color:#536471}
+  [data-testid="tweetText"]{margin:10px 0;white-space:pre-line}
+  .utama [data-testid="tweetText"]{font-size:18px}
+  .aksi{display:flex;gap:28px;color:#536471;font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="banner">HALAMAN DEMO TELISIK · konten fiktif untuk pengujian</div>
+<main>
+  <article data-testid="tweet" class="utama">
+    <div class="kepala">
+      <div class="avatar"></div>
+      <div data-testid="User-Name" data-followers="9800000" data-joined="2009-05-01">
+        <div><b>Harian Nusantara (fiktif)</b></div>
+        <div class="handle">@harian_nusantara</div>
+      </div>
+    </div>
+    <div data-testid="tweetText">Polda setempat menyatakan informasi 18 mahasiswa tewas di Kota K tidak benar. Menurut keterangan resmi kepolisian, satu orang meninggal dan situasi kini kondusif. Selengkapnya: <a href="https://harian-nusantara.example/berita">harian-nusantara.example/berita</a></div>
+    <div class="aksi">
+      <div data-testid="reply" aria-label="240 Balasan">💬 240</div>
+      <div data-testid="retweet" aria-label="310 Posting ulang">🔁 310</div>
+      <div data-testid="like" aria-label="1,2 rb Suka">♥ 1,2 rb</div>
+    </div>
+  </article>
+  <article data-testid="tweet"><div class="kepala"><div class="avatar"></div><div data-testid="User-Name"><div><b>Andi</b></div><div class="handle">@andi_w</div></div></div><div data-testid="tweetText">Syukurlah sudah ada klarifikasi resmi.</div></article>
+  <article data-testid="tweet"><div class="kepala"><div class="avatar"></div><div data-testid="User-Name"><div><b>Lusi</b></div><div class="handle">@lusi.ra</div></div></div><div data-testid="tweetText">Terima kasih infonya, semoga tetap aman.</div></article>
+  <article data-testid="tweet"><div class="kepala"><div class="avatar"></div><div data-testid="User-Name"><div><b>Fajar</b></div><div class="handle">@fajar_id</div></div></div><div data-testid="tweetText">Kemarin grup keluarga sudah heboh, untung ada beritanya.</div></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo Telisik</title>
+<style>
+/* VOICE: produk sungguhan yang sedang didemokan, tenang dan jelas
+   IDEA: linimasa media sosial dengan notifikasi Telisik di pojoknya
+   PICTURE: unggahan itu sendiri + notifikasi risiko
+   COLOUR and TYPE: putih/abu linimasa, tinta gelap, merah/oranye/hijau hanya untuk tingkat risiko; Inter
+   LAYOUT: panel kontrol di atas, linimasa satu kolom, notifikasi menempel kanan atas */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#0f1115);--card:light-dark(#fff,#171a20);--ink:light-dark(#14171c,#eceef1);--mute:light-dark(#56606b,#a3abb5);--line:light-dark(#e3e3de,#2a2f37);--hi:light-dark(#b42318,#ff8a80);--md:light-dark(#b54708,#ffb562);--lo:light-dark(#067647,#6fd6a2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;min-height:44px;border:1px solid var(--ink);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{background:color-mix(in srgb,var(--card) 85%,var(--ink))}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #3b6fe0;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<style>
+.top{max-width:640px;margin:0 auto;padding:20px 16px 12px}
+.top h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 6px}
+.top p{margin:0 0 12px;color:var(--mute)}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:600 14px Inter,system-ui,sans-serif;background:var(--card)}
+.kontrol{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tab[aria-selected=true]{background:var(--ink);color:var(--card)}
+.utama-btn{font-weight:600}
+.cat{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+<header class="top">
+  <h1>Demo Telisik</h1>
+  <p>Pilih unggahan, lalu tekan <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> (atau tombol "Jalankan Telisik"). Notifikasi risiko muncul di pojok kanan atas.</p>
+  <div class="kontrol" role="tablist" aria-label="Pilih unggahan">
+    <button class="tab" role="tab" id="tab-hoaks" aria-selected="true">Unggahan berisiko</button>
+    <button class="tab" role="tab" id="tab-berita" aria-selected="false">Unggahan media</button>
+    <button class="utama-btn" id="jalan">Jalankan Telisik</button>
+  </div>
+  <div class="cat">Konten fiktif untuk pengujian, meniru pola hoaks yang pernah terjadi. Skor dihitung di halaman ini dengan aturan yang sama dengan backend prototipe; cek fakta dan penelusuran gambar memerlukan API key sehingga tidak aktif di demo ini.</div>
+</header>
+
+<style>
+main{max-width:640px;margin:0 auto 60px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+article{padding:14px 16px;border-bottom:1px solid var(--line)}
+.kepala{display:flex;gap:10px;align-items:center}
+.ava{width:40px;height:40px;border-radius:50%;background:var(--line);flex:none}
+.nm{font-weight:700;line-height:1.2}.hd{color:var(--mute);font-size:14px}
+.tx{margin:10px 0;white-space:pre-line;overflow-wrap:anywhere}
+.utama .tx{font-size:18px}
+.foto{height:200px;border-radius:12px;background:var(--line);display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.aksi{display:flex;gap:28px;color:var(--mute);font-size:14px;margin-top:8px}
+.muat{text-align:center;color:var(--mute);padding:16px;font-size:14px}
+</style>
+<main id="lini" aria-live="off"></main>
+
+<style>
+#toast{position:fixed;top:16px;right:16px;width:min(340px,calc(100vw - 32px));z-index:10;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:14px;line-height:1.45;animation:masuk .18s ease-out}
+@keyframes masuk{from{transform:translateY(-8px);opacity:0}}
+#toast[hidden]{display:none}
+.t-nm{font-weight:600;font-size:13px;color:var(--mute)}
+.lvl{font-size:20px;font-weight:700;margin:2px 0 6px}
+.tinggi{color:var(--hi)}.sedang{color:var(--md)}.rendah{color:var(--lo)}
+#toast ul{margin:4px 0 8px;padding-left:18px}#toast li{margin:2px 0}
+.kc{font-size:13px;color:var(--mute)}
+.tb{display:flex;gap:8px;margin-top:10px}.tb button{flex:1;font-size:14px;padding:6px 8px}
+.br{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}.br span{width:96px;flex:none}
+.bar{flex:1;height:8px;border:1px solid var(--mute);border-radius:4px;overflow:hidden}.isi{height:100%;background:var(--mute)}
+.na{flex:1;color:var(--mute);font-size:13px}
+</style>
+<div id="toast" role="alert" hidden></div>
+
+<script>
+{
+// ---------------------------------------------------------- data unggahan (fiktif)
+const DATA = {
+  hoaks: {nama:"Kabar Cepat",handle:"@kabarcepat_88",pengikut:127,dibuat:"2026-10-20",
+    teks:"ALERTA ALERTA!!! ASRAMA MAHASISWA DI KOTA K DIBAKAR ORMAS. 18 mahasiswa tewas dibunuh di asrama mereka 😭🥀 BIADAB!!! BANTU SEBARKAN BIAR SEMUA ORANG TAU, situasi lagi chaos parah",
+    foto:true,balas:12,bagi:375,suka:729,
+    komentar:[["Rina","@rinaa_k","Kak, saya warga Kota K asli. Maaf berita yang kakak sampaikan itu hoaks, di sini aman."],["Bimo","@bimo_s","Turut berduka, biadab sekali pelakunya. Usut tuntas!"],["Dodi","@dodi_kk","Sumbernya mana? Dari tadi belum ada berita resmi."],["Sari","@sarisari","Ya Allah innalillahi 😭"],["Yoga","@yoga.p","Tolong jangan giring opini, saya tinggal di dekat asrama, tidak ada korban sebanyak itu."],["Anton","@anton99","Sebarkan! biar semua tau"],["Mila","@milaa","Ini hoax ya, polisi sudah klarifikasi korbannya bukan 18."],["Tegar","@tegar_x","Ngeri banget diadu domba lewat sosmed gini"]],
+    tambahan:["wkwk percaya aja","Hoaks, jangan percaya","Turut berduka cita","Mana sumbernya min?","Provokasi ini","Keadilan harus ditegakkan","Saya di lokasi, kondusif kok","Kocak, editan begini dipercaya","Kapan ditangkap pelakunya","Sudah dibantah polda","Waduh","Semoga cepat selesai"]},
+  berita: {nama:"Harian Nusantara (fiktif)",handle:"@harian_nusantara",pengikut:9800000,dibuat:"2009-05-01",
+    teks:"Polda setempat menyatakan informasi 18 mahasiswa tewas di Kota K tidak benar. Menurut keterangan resmi kepolisian, satu orang meninggal dan situasi kini kondusif. Selengkapnya: harian-nusantara.example/berita",
+    tautan:["harian-nusantara.example/berita"],foto:false,balas:240,bagi:310,suka:1200,
+    komentar:[["Andi","@andi_w","Syukurlah sudah ada klarifikasi resmi."],["Lusi","@lusi.ra","Terima kasih infonya, semoga tetap aman."],["Fajar","@fajar_id","Kemarin grup keluarga sudah heboh, untung ada beritanya."]],tambahan:[]}
+};
+
+// ---------------------------------------------------------- aturan (port dari scoring.py)
+const L = {
+  prov:["biadab","bantai","dibantai","dibunuh","dibakar","chaos","darurat","alerta","siaga","kafir","antek","penjajah","lawan","serbu","bakar","usir","habisi","tumpas","genosida","pembantaian"],
+  ajak:["bantu sebarkan","sebarkan","viralkan","share","bagikan","biar semua orang","sebelum dihapus","jangan sampai tenggelam","up terus"],
+  sumber:["menurut","dikutip","sumber:","dilansir","kata kapolda","kata polisi","siaran pers","keterangan resmi"],
+  media:["kompascom","detikcom","tempodotco","cnnindonesia","antaranews","kumparan","liputan6dotcom","tvrinews","republikaonline","jawapos","tribunnews","metro_tv","beritasatu","idntimes","narasinewsroom","kemkomdigi","divhumas_polri","harian_nusantara"],
+  satire:["satire","meme","parodi","hiburan","receh","fiksi","lelucon"],
+  bantah:["hoaks","hoax","tidak benar","gak benar","nggak benar","ga bener","fitnah","sumbernya mana","sumber?","mana sumbernya","provokasi","jangan percaya","berita lama","editan","diedit","sudah dibantah","sudah klarifikasi","jangan giring opini","menggiring opini","aman kok","kondusif"],
+  saksi:["saya warga","sy warga","aku warga","saya di lokasi","saya tinggal di","warga asli","orang sini","saya lagi di","dekat rumah saya","di sini aman","disini aman"],
+  ironi:["wkwk","awokawok","haha","hahaha","🤣","😂","/s","canda","bercanda","becanda","lol","percaya aja","kocak","ngakak","mantap pak","pinter banget","plis deh"],
+  dukung:["turut berduka","biadab","usut tuntas","innalillahi","ya allah","sebarkan","tangkap pelakunya","kurang ajar","keadilan","lawan"]
+};
+const ada=(t,d)=>{t=t.toLowerCase();return d.filter(k=>t.includes(k))};
+const clip=x=>Math.max(0,Math.min(1,x));
+const KORBAN=/\b\d{1,4}\s*(orang|mahasiswa|warga|korban|jiwa|anak|santri|siswa)\b[^.!?\n]{0,40}\b(tewas|meninggal|dibunuh|terbunuh|mati|gugur|hilang|diperkosa)\b/i;
+
+function konten(t){const h=[...t].filter(c=>/\p{L}/u.test(c));const kap=h.filter(c=>c===c.toUpperCase()&&c!==c.toLowerCase()).length/Math.max(h.length,1);
+  let s=0,a=[];if(KORBAN.test(t)&&!ada(t,L.sumber).length){s+=.35;a.push("menyebut angka korban tanpa sumber")}
+  const p=ada(t,L.prov);if(p.length){s+=Math.min(.25,.08*p.length);a.push("bahasa provokatif")}
+  if(ada(t,L.ajak).length){s+=.2;a.push("ajakan menyebarkan")}
+  if(kap>.4&&h.length>30){s+=.15;a.push("banyak huruf kapital")}if((t.match(/!/g)||[]).length>=3)s+=.05;
+  return{skor:clip(s),alasan:a.length?"Isi: "+a.join(", "):"Isi tidak menunjukkan pola provokatif"}}
+function sumber(h,n,tautan){h=h.toLowerCase().replace(/^@/,"");n=n.toLowerCase();
+  if(L.media.includes(h))return{skor:.05,alasan:"Diunggah akun media terverifikasi"};
+  if(L.satire.some(k=>h.includes(k)||n.includes(k)))return{skor:.5,alasan:"Akun bercirikan satire/meme, bukan sumber berita"};
+  return{skor:.7,alasan:"Akun pribadi tanpa tautan ke sumber resmi"}}
+function akun(peng,dibuat){let s=0,a=[];const hari=Math.floor((new Date()-new Date(dibuat+"T00:00:00"))/864e5);
+  if(hari<90){s+=.5;a.push(`akun baru (${hari} hari)`)}else if(hari<365)s+=.2;
+  if(peng<500){s+=.3;a.push(`pengikut sedikit (${peng})`)}
+  return{skor:clip(s),alasan:a.length?"Akun: "+a.join(", "):"Profil akun wajar"}}
+function sebar(peng,bagi,kom){let s=0,a=[];const r=bagi/Math.max(peng,1);
+  if(r>=1){s+=.6;a.push(`dibagikan ${bagi}x dari akun berpengikut ${peng}`)}else if(r>=.3)s+=.3;
+  if(bagi/Math.max(kom,1)>=10&&bagi>=50){s+=.4;a.push(`banyak dibagikan (${bagi}) tapi sedikit diskusi (${kom} komentar)`)}
+  return{skor:clip(s),alasan:a.length?"Penyebaran: "+a.join("; "):"Pola penyebaran wajar"}}
+function kelas(t){if(ada(t,L.ironi).length)return"ironi";if(ada(t,L.saksi).length&&ada(t,[...L.bantah,"aman","tidak ada"]).length)return"saksi";if(ada(t,L.bantah).length)return"bantah";if(ada(t,L.dukung).length)return"dukung";return"netral"}
+function komentar(list){if(!list.length)return{skor:null,alasan:"Belum ada komentar yang terbaca"};
+  const lb=list.map(kelas),n=lb.length,c=k=>lb.filter(x=>x===k).length;const saksi=c("saksi"),pb=(c("bantah")+saksi)/n,pi=c("ironi")/n;
+  let s=0,a=[];if(saksi){s+=.5;a.push(`${saksi} komentar dari pengguna yang mengaku warga lokasi membantah`)}
+  if(pb>=.2){s+=.3;a.push(`${Math.round(pb*100)}% komentar meragukan atau membantah`)}
+  if(pi>=.3){s+=.2;a.push(`${Math.round(pi*100)}% komentar bernada bercanda/ironi`)}
+  return{skor:clip(s),alasan:a.length?"Komentar: "+a.join("; "):"Komentar tidak menunjukkan bantahan",saksi}}
+const BOBOT={konten:1,sumber:.8,akun:.6,penyebaran:1,komentar:1.2,gambar:1,verifikasi:1.5};
+const NAMA={konten:"Konten",sumber:"Sumber",akun:"Profil akun",penyebaran:"Penyebaran",komentar:"Komentar",gambar:"Jejak gambar",verifikasi:"Verifikasi"};
+function nilai(d,kom,mode){
+  const sg={konten:konten(d.teks),sumber:sumber(d.handle,d.nama,d.tautan||[]),akun:akun(d.pengikut,d.dibuat),penyebaran:sebar(d.pengikut,d.bagi,d.balas),komentar:komentar(kom),
+    gambar:{skor:null,alasan:"Penelusuran gambar butuh API key"},verifikasi:{skor:null,alasan:"Cek fakta butuh API key"}};
+  const ok=Object.entries(sg).filter(([,v])=>v.skor!==null);const tb=ok.reduce((a,[k])=>a+BOBOT[k],0);
+  let s=ok.reduce((a,[k,v])=>a+BOBOT[k]*v.skor,0)/tb;if(sg.komentar.saksi)s=Math.max(s,.6);
+  const tingkat=s>=.55?"tinggi":s>=.3?"sedang":"rendah";let alasan;
+  if(tingkat==="rendah"){alasan=["verifikasi","sumber","komentar","penyebaran","konten","gambar","akun"].filter(k=>sg[k].skor!==null&&sg[k].skor<=.2).map(k=>sg[k].alasan).slice(0,3)}
+  else{alasan=ok.sort((a,b)=>BOBOT[b[0]]*b[1].skor-BOBOT[a[0]]*a[1].skor).filter(([,v])=>v.skor>=.3).map(([,v])=>v.alasan).slice(0,3)}
+  return{tingkat,skor:s,alasan,sinyal:sg,n:ok.length,mode,jumlahKom:kom.length}}
+
+// ---------------------------------------------------------- tampilan linimasa
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lini=document.getElementById("lini"),toast=document.getElementById("toast");
+let aktif="hoaks",dimuat=0;
+const artikel=(n,h,t,utama,d)=>`<article class="${utama?"utama":""}"><div class="kepala"><div class="ava"></div><div><div class="nm">${esc(n)}</div><div class="hd">${esc(h)}</div></div></div><div class="tx">${esc(t)}</div>${utama?`${d.foto?'<div class="foto">[foto kerumunan]</div>':""}<div class="aksi"><div>💬 ${d.balas}</div><div>🔁 ${d.bagi}</div><div>♥ ${d.suka.toLocaleString("id-ID")}</div></div>`:""}</article>`;
+function gambar(){const d=DATA[aktif];dimuat=0;
+  lini.innerHTML=artikel(d.nama,d.handle,d.teks,true,d)+d.komentar.map(k=>artikel(k[0],k[1],k[2])).join("")+(d.tambahan.length?'<div class="muat" id="muat">Gulir untuk memuat balasan lainnya</div>':"");}
+function muatLagi(){const d=DATA[aktif];if(!d.tambahan.length||dimuat>=60)return false;const m=document.getElementById("muat");
+  let h="";for(let k=0;k<6&&dimuat<60;k++,dimuat++)h+=artikel("Pengguna "+(dimuat+1),"@pengguna"+(dimuat+1),d.tambahan[dimuat%d.tambahan.length]);
+  m.insertAdjacentHTML("beforebegin",h);if(dimuat>=60)m.textContent="Semua balasan sudah dimuat";return true}
+addEventListener("scroll",()=>{if(innerHeight+scrollY>=document.body.scrollHeight-200)muatLagi()});
+const komentarTerbaca=()=>[...lini.querySelectorAll("article:not(.utama) .tx")].map(e=>e.textContent);
+
+// ---------------------------------------------------------- notifikasi
+function status(p){toast.hidden=false;toast.innerHTML=`<div class="t-nm">Telisik</div><div>${esc(p)}</div>`}
+function tampil(h){const det=Object.entries(h.sinyal).map(([k,v])=>v.skor===null?`<div class="br"><span>${NAMA[k]}</span><div class="na">tidak tersedia</div></div>`:`<div class="br" title="${esc(v.alasan)}"><span>${NAMA[k]}</span><div class="bar"><div class="isi" style="width:${Math.round(v.skor*100)}%"></div></div></div>`).join("");
+  const dl=h.mode==="mendalam";toast.hidden=false;
+  toast.innerHTML=`<div class="t-nm">Telisik${dl?" · hasil diperbarui":""}</div><div class="lvl ${h.tingkat}">Risiko ${h.tingkat.toUpperCase()}</div><ul>${h.alasan.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>
+  <div class="kc">Dinilai dari ${h.n} dari 7 sinyal · ${h.jumlahKom} komentar dibaca</div><div class="kc">Penilaian risiko, bukan vonis. Keputusan tetap di tanganmu.</div>
+  <div id="det" hidden style="margin-top:8px">${det}</div><div class="tb"><button id="b-det">Lihat detail</button>${dl?"":'<button id="b-dlm">Cek mendalam</button>'}<button id="b-ttp">Tutup</button></div>`;
+  toast.querySelector("#b-det").onclick=e=>{const x=toast.querySelector("#det");x.hidden=!x.hidden;e.target.textContent=x.hidden?"Lihat detail":"Sembunyikan"};
+  if(!dl)toast.querySelector("#b-dlm").onclick=()=>periksa("mendalam");
+  toast.querySelector("#b-ttp").onclick=()=>{toast.hidden=true}}
+const tunggu=ms=>new Promise(r=>setTimeout(r,ms));
+let jalan=false;
+async function periksa(mode){if(jalan)return;jalan=true;const d=DATA[aktif];
+  if(mode==="mendalam"){status("Pemeriksaan mendalam berjalan (hingga 30 detik)…");
+    for(let i=0;i<12&&muatLagi();i++){status(`Memuat komentar… (${komentarTerbaca().length})`);await tunggu(450)}}
+  else{status("Sedang memeriksa…");await tunggu(700)}
+  tampil(nilai(d,komentarTerbaca().slice(0,mode==="mendalam"?200:50),mode));jalan=false}
+
+// ---------------------------------------------------------- kontrol
+const tabs={hoaks:document.getElementById("tab-hoaks"),berita:document.getElementById("tab-berita")};
+for(const [k,b] of Object.entries(tabs))b.onclick=()=>{aktif=k;for(const [k2,b2] of Object.entries(tabs))b2.setAttribute("aria-selected",k2===k);toast.hidden=true;gambar()};
+document.getElementById("jalan").onclick=()=>periksa("cepat");
+addEventListener("keydown",e=>{if(e.altKey&&e.shiftKey&&(e.code==="KeyT"||e.key.toLowerCase()==="t")){e.preventDefault();periksa("cepat")}});
+gambar();
+}
+</script>
+</body>
+</html>

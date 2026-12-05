@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Demo Telisik - Unggahan berisiko</title>
+<style>
+  body{margin:0;background:#f5f5f2;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f1419}
+  .banner{background:#16181d;color:#fff;text-align:center;padding:8px;font-size:13px}
+  main{max-width:600px;margin:0 auto;background:#fff;min-height:100vh;border-left:1px solid #e6e6e1;border-right:1px solid #e6e6e1}
+  article{padding:14px 16px;border-bottom:1px solid #eee}
+  .kepala{display:flex;gap:10px;align-items:center}
+  .avatar{width:40px;height:40px;border-radius:50%;background:#cfd3d8;flex:none}
+  [data-testid="User-Name"] div{line-height:1.25}
+  .handle{color:#536471}
+  [data-testid="tweetText"]{margin:10px 0;white-space:pre-line}
+  .utama [data-testid="tweetText"]{font-size:18px}
+  .aksi{display:flex;gap:28px;color:#536471;font-size:14px;margin-top:8px}
+  .aksi div{cursor:default}
+  .foto{height:220px;border-radius:12px;background:#d9dcdf;display:flex;align-items:center;justify-content:center;color:#536471}
+  .muat{text-align:center;color:#536471;padding:16px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="banner">HALAMAN DEMO TELISIK · konten fiktif untuk pengujian, meniru pola hoaks yang pernah terjadi</div>
+<main id="linimasa">
+  <article data-testid="tweet" class="utama">
+    <div class="kepala">
+      <div class="avatar"></div>
+      <div data-testid="User-Name" data-followers="127" data-joined="2026-10-20">
+        <div><b>Kabar Cepat</b></div>
+        <div class="handle">@kabarcepat_88</div>
+      </div>
+    </div>
+    <div data-testid="tweetText">ALERTA ALERTA!!! ASRAMA MAHASISWA DI KOTA K DIBAKAR ORMAS. 18 mahasiswa tewas dibunuh di asrama mereka 😭🥀 BIADAB!!! BANTU SEBARKAN BIAR SEMUA ORANG TAU, situasi lagi chaos parah</div>
+    <div data-testid="tweetPhoto"><div class="foto">[foto kerumunan]</div></div>
+    <div class="aksi">
+      <div data-testid="reply" aria-label="12 Balasan">💬 12</div>
+      <div data-testid="retweet" aria-label="375 Posting ulang">🔁 375</div>
+      <div data-testid="like" aria-label="729 Suka">♥ 729</div>
+    </div>
+  </article>
+</main>
+<div class="muat" id="muat">Gulir untuk memuat balasan lainnya</div>
+
+<script>
+  // Balasan dimuat bertahap saat digulir, meniru perilaku X (untuk menguji mode mendalam).
+  const balasan = [
+    ["Rina", "@rinaa_k", "Kak, saya warga Kota K asli. Maaf berita yang kakak sampaikan itu hoaks, di sini aman."],
+    ["Bimo", "@bimo_s", "Turut berduka, biadab sekali pelakunya. Usut tuntas!"],
+    ["Dodi", "@dodi_kk", "Sumbernya mana? Dari tadi belum ada berita resmi."],
+    ["Sari", "@sarisari", "Ya Allah innalillahi 😭"],
+    ["Yoga", "@yoga.p", "Tolong jangan giring opini, saya tinggal di dekat asrama, tidak ada korban sebanyak itu."],
+    ["Anton", "@anton99", "Sebarkan! biar semua tau"],
+    ["Mila", "@milaa", "Ini hoax ya, polisi sudah klarifikasi korbannya bukan 18."],
+    ["Tegar", "@tegar_x", "Ngeri banget diadu domba lewat sosmed gini"],
+  ];
+  const tambahan = [
+    "wkwk percaya aja", "Hoaks, jangan percaya", "Turut berduka cita", "Mana sumbernya min?",
+    "Provokasi ini", "Keadilan harus ditegakkan", "Saya di lokasi, kondusif kok", "Kocak, editan begini dipercaya",
+    "Kapan ditangkap pelakunya", "Sudah dibantah polda", "Waduh", "Semoga cepat selesai",
+  ];
+  let i = 0;
+  const lini = document.getElementById("linimasa");
+  function buat(nama, handle, teks) {
+    const a = document.createElement("article");
+    a.setAttribute("data-testid", "tweet");
+    a.innerHTML = `<div class="kepala"><div class="avatar"></div><div data-testid="User-Name"><div><b>${nama}</b></div><div class="handle">${handle}</div></div></div><div data-testid="tweetText"></div>`;
+    a.querySelector('[data-testid="tweetText"]').textContent = teks;
+    lini.appendChild(a);
+  }
+  balasan.forEach(b => buat(...b));
+  window.addEventListener("scroll", () => {
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 200 && i < 60) {
+      for (let k = 0; k < 6 && i < 60; k++, i++) buat("Pengguna " + (i + 1), "@pengguna" + (i + 1), tambahan[i % tambahan.length]);
+      if (i >= 60) document.getElementById("muat").textContent = "Semua balasan sudah dimuat";
+    }
+  });
+</script>
+</body>
+</html>
