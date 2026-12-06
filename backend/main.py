@@ -1,12 +1,17 @@
 """
-main.py — backend Telisik (FastAPI).
+main.py — backend Telisik (FastAPI), dua tier.
+
+    Gratis : POST /analyze/gratis  -> screenshot dari pengguna (cek cepat) + pool screenshot (cek mendalam), dibaca dengan OCR
+    Pro    : POST /analyze/pro     -> data dari API resmi platform; konektor yang tersedia: X (X API v2)
+    Umum   : POST /analyze         -> data yang sudah terstruktur (dipakai internal dan untuk pengujian)
 
 Jalankan:
     uvicorn main:app --reload --port 8000
 
-Variabel lingkungan opsional (kalau tidak diisi, sinyal terkait dilewati):
-    FACTCHECK_API_KEY  -> Google Fact Check Tools API (gratis, butuh API key Google Cloud)
-    SERPAPI_KEY        -> pencarian gambar terbalik via SerpAPI (Google Lens), dipakai di mode mendalam
+Variabel lingkungan opsional:
+    X_BEARER_TOKEN     -> mengaktifkan tier Pro (X API v2)
+    FACTCHECK_API_KEY  -> Google Fact Check Tools API
+    SERPAPI_KEY        -> penelusuran gambar terbalik (Google Lens via SerpAPI), dipakai tier Pro
 """
 
 import asyncio
@@ -15,24 +20,40 @@ import re
 import time
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from ocr import baca_layar, baca_pool, dari_data_url
 from scoring import (
     AKUN_SATIRE, NAMA_SINYAL, gabungkan, sinyal_akun, sinyal_dari_eksternal,
     sinyal_komentar, sinyal_konten, sinyal_penyebaran, sinyal_sumber,
 )
+from xapi import XApiError, ambil_unggahan as ambil_x
+
+# Konektor tier Pro per platform. Platform tanpa konektor tetap bisa diperiksa lewat tier Gratis.
+KONEKTOR_PRO = {"x": ambil_x}
+
+
+def platform_dari_url(url: str) -> str | None:
+    host = re.sub(r"^https?://(www\.|mobile\.)?", "", url or "").split("/")[0].lower()
+    if host in ("x.com", "twitter.com") or re.search(r"/status/\d+", url or ""):
+        return "x"
+    for nama in ("threads", "instagram", "facebook", "tiktok", "youtube"):
+        if nama in host:
+            return nama
+    return None
 
 FACTCHECK_API_KEY = os.getenv("FACTCHECK_API_KEY")
 SERPAPI_KEY = os.getenv("SERPAPI_KEY")
+BATAS_POOL = 10
 
-app = FastAPI(title="Telisik API", version="0.1")
+app = FastAPI(title="Telisik API", version="0.2")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 class Unggahan(BaseModel):
-    mode: str = "cepat"              # "cepat" atau "mendalam"
+    mode: str = "cepat"
     url: str = ""
     teks: str = ""
     handle: str = ""
@@ -47,11 +68,21 @@ class Unggahan(BaseModel):
     gambar: list[str] = []
 
 
+class PermintaanGratis(BaseModel):
+    mode: str = "cepat"          # "cepat" = satu screenshot layar; "mendalam" = + pool screenshot
+    url: str = ""
+    layar: str                   # data URL PNG/JPEG dari screenshot layar
+    pool: list[str] = []         # screenshot komentar yang ditambahkan pengguna satu per satu
+
+
+class PermintaanPro(BaseModel):
+    url: str
+
+
 # ------------------------------------------------------ verifikasi eksternal
 async def cek_fakta(teks: str) -> dict | None:
     if not FACTCHECK_API_KEY or not teks.strip():
         return None
-    # ambil kalimat pertama yang cukup panjang sebagai kueri
     kalimat = [k.strip() for k in re.split(r"[.!?\n]", teks) if len(k.strip()) > 20]
     query = (kalimat[0] if kalimat else teks)[:120]
     try:
@@ -77,8 +108,8 @@ async def cek_fakta(teks: str) -> dict | None:
 
 
 async def jejak_gambar(url_gambar: str) -> dict | None:
-    """Mode mendalam: cari gambar serupa. Yang dinilai bukan jumlah salinan,
-    tetapi apakah sumber pertama/terdekatnya akun satire/meme atau berita lama."""
+    """Cari gambar serupa. Yang dinilai bukan jumlah salinan, tetapi apakah
+    sumber terdekatnya akun satire/meme atau berita tahun-tahun sebelumnya."""
     if not SERPAPI_KEY or not url_gambar:
         return None
     try:
@@ -103,19 +134,13 @@ async def jejak_gambar(url_gambar: str) -> dict | None:
             "detail": {"jumlah_cocok": len(cocok)}}
 
 
-# ----------------------------------------------------------------- endpoint
-@app.get("/")
-def cek_server():
-    return {"status": "ok", "factcheck": bool(FACTCHECK_API_KEY), "gambar": bool(SERPAPI_KEY)}
-
-
-@app.post("/analyze")
-async def analyze(u: Unggahan):
+# --------------------------------------------------------------- penilaian
+async def nilai(u: Unggahan, telusuri_gambar: bool = False) -> dict:
     t0 = time.time()
-    tugas_eksternal = [cek_fakta(u.teks)]
-    if u.mode == "mendalam" and u.gambar:
-        tugas_eksternal.append(jejak_gambar(u.gambar[0]))
-    hasil_eks = await asyncio.gather(*tugas_eksternal)  # berjalan paralel
+    tugas = [cek_fakta(u.teks)]
+    if telusuri_gambar and u.gambar:
+        tugas.append(jejak_gambar(u.gambar[0]))
+    hasil_eks = await asyncio.gather(*tugas)  # berjalan paralel
     hasil_gambar = hasil_eks[1] if len(hasil_eks) > 1 else None
 
     sinyal = {
@@ -130,8 +155,63 @@ async def analyze(u: Unggahan):
     hasil = gabungkan(sinyal)
     hasil["mode"] = u.mode
     hasil["waktu_detik"] = round(time.time() - t0, 2)
+    hasil["jumlah_komentar_dibaca"] = len(u.komentar)
     hasil["sinyal"] = [
         {"kunci": k, "nama": NAMA_SINYAL[k], "skor": v["skor"], "alasan": v["alasan"]}
         for k, v in sinyal.items()
     ]
+    return hasil
+
+
+# ----------------------------------------------------------------- endpoint
+@app.get("/")
+def cek_server():
+    return {"status": "ok", "pro": bool(os.getenv("X_BEARER_TOKEN")), "pro_platform": list(KONEKTOR_PRO),
+            "factcheck": bool(FACTCHECK_API_KEY), "gambar": bool(SERPAPI_KEY)}
+
+
+@app.post("/analyze")
+async def analyze(u: Unggahan):
+    return await nilai(u, telusuri_gambar=u.mode == "mendalam")
+
+
+@app.post("/analyze/gratis")
+async def analyze_gratis(p: PermintaanGratis):
+    t0 = time.time()
+    if len(p.pool) > BATAS_POOL:
+        raise HTTPException(400, f"Pool maksimal {BATAS_POOL} screenshot.")
+    try:
+        layar = await asyncio.to_thread(baca_layar, dari_data_url(p.layar))
+        komentar = list(layar["komentar"])
+        if p.mode == "mendalam" and p.pool:
+            gambar_pool = [dari_data_url(s) for s in p.pool]
+            tambahan = await asyncio.to_thread(baca_pool, gambar_pool, layar["teks"])
+            komentar += [k for k in tambahan if k not in komentar]
+    except Exception as e:
+        raise HTTPException(422, f"Screenshot tidak bisa dibaca: {e}")
+
+    if not layar["teks"]:
+        raise HTTPException(422, "Teks unggahan tidak terbaca dari screenshot.")
+
+    u = Unggahan(mode=p.mode, url=p.url, teks=layar["teks"], handle=layar["handle"], nama=layar["nama"],
+                 suka=layar["suka"], dibagikan=layar["dibagikan"], jumlah_komentar=layar["jumlah_komentar"],
+                 komentar=komentar, tautan=layar.get("tautan", []))
+    hasil = await nilai(u)
+    hasil.update({"tier": "gratis", "jumlah_screenshot": 1 + (len(p.pool) if p.mode == "mendalam" else 0),
+                  "teks_terbaca": layar["teks"], "waktu_detik": round(time.time() - t0, 2)})
+    return hasil
+
+
+@app.post("/analyze/pro")
+async def analyze_pro(p: PermintaanPro):
+    t0 = time.time()
+    platform = platform_dari_url(p.url)
+    if platform not in KONEKTOR_PRO:
+        raise HTTPException(400, f"Tier Pro belum mendukung {platform or 'platform ini'}. Gunakan tier Gratis (screenshot).")
+    try:
+        data = await KONEKTOR_PRO[platform](p.url)
+    except XApiError as e:
+        raise HTTPException(400, str(e))
+    hasil = await nilai(Unggahan(mode="mendalam", **data), telusuri_gambar=True)
+    hasil.update({"tier": "pro", "platform": platform, "waktu_detik": round(time.time() - t0, 2)})
     return hasil

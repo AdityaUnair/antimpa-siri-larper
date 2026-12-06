@@ -119,7 +119,10 @@ def sinyal_konten(teks: str) -> dict:
 def sinyal_sumber(handle: str, nama: str, tautan: list) -> dict:
     h = (handle or "").lower().lstrip("@")
     n = (nama or "").lower()
-    if any(m == h for m in MEDIA_TERVERIFIKASI):
+    # OCR sering menghilangkan "_" atau memotong handle, jadi bandingkan versi tanpa simbol
+    hn = re.sub(r"[^a-z0-9]", "", h)
+    cocok = lambda m: m == h or (len(hn) >= 6 and re.sub(r"[^a-z0-9]", "", m).startswith(hn))
+    if any(cocok(m) for m in MEDIA_TERVERIFIKASI):
         return {"skor": 0.05, "alasan": "Diunggah akun media terverifikasi", "detail": {"jenis": "media"}}
     if any(k in h or k in n for k in AKUN_SATIRE):
         return {"skor": 0.5, "alasan": "Akun bercirikan satire/meme, bukan sumber berita",

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Telisik - Deteksi Dini Hoaks",
-  "version": "0.1.0",
-  "description": "Tekan Alt+Shift+T saat membuka unggahan untuk melihat tingkat risiko hoaks beserta alasannya.",
+  "version": "0.2.0",
+  "description": "Tekan Alt+Shift+T saat membuka unggahan media sosial untuk melihat tingkat risiko hoaks beserta alasannya.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["http://localhost:8000/*", "http://127.0.0.1:8000/*"],
   "background": { "service_worker": "background.js" },
@@ -11,6 +11,10 @@
     "cek-cepat": {
       "suggested_key": { "default": "Alt+Shift+T", "mac": "Alt+Shift+T" },
       "description": "Cek cepat unggahan yang sedang dibuka"
+    },
+    "tambah-screenshot": {
+      "suggested_key": { "default": "Alt+Shift+S", "mac": "Alt+Shift+S" },
+      "description": "Tambah screenshot komentar ke pool (mode Gratis)"
     }
   }
 }

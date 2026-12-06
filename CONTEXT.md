@@ -4,7 +4,7 @@ Dokumen ini merangkum latar belakang, keputusan, status, dan pekerjaan yang ters
 
 ## 1. Ringkasan
 
-**Telisik** adalah ekstensi peramban untuk **deteksi dini hoaks**, diposisikan sebagai "Shazam untuk hoaks". Pengguna menekan satu pintasan (**Alt + Shift + T**) saat membuka unggahan di X. Telisik membaca isi unggahan, profil akun, angka interaksi, dan komentar, lalu menampilkan notifikasi **tingkat risiko** (rendah / sedang / tinggi) beserta **tiga alasan utama**.
+**Telisik** adalah ekstensi peramban untuk **deteksi dini hoaks**, diposisikan sebagai "Shazam untuk hoaks". Pengguna menekan satu pintasan (**Alt + Shift + T**) saat membuka unggahan di X. Saat ini diuji di X, dan jalur screenshot-nya berlaku untuk platform lain. Telisik menilai isi unggahan, sumber, angka interaksi, dan komentar, lalu menampilkan notifikasi **tingkat risiko** (rendah / sedang / tinggi) beserta **tiga alasan utama**.
 
 Pembeda utamanya: Telisik tetap bisa menilai **hoaks yang belum pernah dibantah**, karena memakai sinyal penyebaran dan respons warganet, bukan hanya mencocokkan dengan basis data cek fakta. Keluarannya berupa **penilaian risiko, bukan vonis**. Keputusan dan pelabelan hoaks tetap di tangan manusia.
 
@@ -32,14 +32,15 @@ Tim SIRI LARPER: Aulia Rachmat Aditya, Yesa Giventta Putra, Greg Ezra Sebastian 
 | Arah baru | Deteksi hoaks dengan studi kasus hoaks Kendari–Papua, Desember 2026 | Kasus nyata dengan dampak besar |
 | Riset pasar | Chatbot cek hoaks untuk masyarakat sudah ramai | Kalimasada (Mafindo + WhatsApp), Chatbot Anti Hoaks Kominfo, CekSumber, Circle to Search, berbagai ekstensi Chrome |
 | Positioning | "Shazam untuk hoaks yang belum sempat dibantah" | Alat yang ada hanya kuat untuk hoaks yang sudah dibantah |
-| Bentuk produk | Ekstensi Chrome untuk X (Threads, WhatsApp, dan ponsel masuk roadmap) | Membaca halaman memberi data penyebaran dan komentar yang hilang kalau hanya memakai screenshot |
+| Bentuk produk | Ekstensi Chrome untuk X (Threads, WhatsApp, dan ponsel masuk roadmap) | Satu pintasan dari halaman yang sedang dibuka; data diambil lewat screenshot (Gratis) atau API resmi (Pro) |
 | Keluaran | Tingkat risiko + 3 alasan, bukan "benar/salah" | Vonis yang keliru berbahaya; sesuai prinsip *human-centered*; status hoaks pada isu sensitif bisa diperdebatkan |
-| Mode | Cek cepat (2–5 dtk) dan Cek mendalam opsional (≤ 30 dtk, maks. 200 komentar) | Menjaga rasa "satu pintasan", sambil memberi pilihan analisis lebih dalam |
+| Mode | Cek cepat (± 1–5 dtk) dan Cek mendalam opsional (Gratis: pool screenshot; Pro: 200 balasan via API) | Menjaga rasa "satu pintasan", sambil memberi pilihan analisis lebih dalam |
 | Gambar | Yang dinilai adalah **versi asli yang berbeda** dan asal akun satire, bukan banyaknya gambar serupa | Gambar suntingan yang viral juga tersalin berkali-kali; banyak foto asli disunting AI untuk candaan lalu dipercaya kelompok usia tua |
 | Komentar | Ditambah deteksi **ironi** | Komentar bercanda yang tampak serius bisa terbaca sebagai dukungan |
 | Deteksi gambar ditimpa | Dipertahankan hanya sebagai sinyal pendukung | Supaya fokus produk tetap pada hoaks |
-| Model bisnis | Gratis untuk publik; pendapatan dari langganan dasbor (Diskominfo daerah, humas instansi, media, desk cek fakta), API per pemeriksaan, hibah/CSR | Komdigi diposisikan sebagai mitra data dan distribusi, bukan pembayar utama, agar independensi terjaga |
+| Model bisnis | Tier Gratis untuk publik; tier Pro berbayar (menutup biaya X API); pendapatan juga dari langganan dasbor (Diskominfo daerah, humas instansi, media, desk cek fakta), API per pemeriksaan, hibah/CSR | Komdigi diposisikan sebagai mitra data dan distribusi, bukan pembayar utama, agar independensi terjaga |
 | Pintasan | Alt + Shift + T | Ctrl + Shift + T sudah dipakai Chrome untuk membuka tab yang tertutup |
+| Akses data (6 Des) | **Dua tier.** Gratis: hanya screenshot yang diambil pengguna, dibaca OCR; cek mendalam lewat *pool* screenshot komentar (maks. 10) yang diisi pengguna sendiri. Pro: API resmi per platform, dimulai dari X API v2 (unggahan, profil, hingga 200 balasan); di platform tanpa konektor otomatis jatuh ke jalur Gratis | Ketentuan Layanan X melarang *scraping*/*crawling* dan otomatisasi peramban di luar API resmi. Versi lama (membaca DOM + menggulir otomatis 200 komentar) termasuk *scraping* dan berisiko akun diblokir |
 
 ## 5. Studi kasus: hoaks Kendari–Papua (Desember 2026)
 
@@ -72,23 +73,33 @@ Tim SIRI LARPER: Aulia Rachmat Aditya, Yesa Giventta Putra, Greg Ezra Sebastian 
 
 | Komponen | Prototipe sekarang | Rencana di proposal |
 | --- | --- | --- |
-| Pembaca halaman | Ekstensi Chrome MV3, membaca X lewat atribut `data-testid` | Tambah Threads, lalu Android |
+| Pengambilan data Gratis | `chrome.tabs.captureVisibleTab` atas tindakan pengguna, OCR Tesseract (`ind+eng`) di `backend/ocr.py`; pool maks. 10 screenshot, komentar duplikat dibuang | Tesseract.js di peramban agar screenshot tidak perlu dikirim ke server |
+| Platform | Gratis: semua platform (OCR tidak bergantung struktur halaman). Pro: hanya X; `KONEKTOR_PRO` di `backend/main.py` dan `adaKonektorPro` di `extension/background.js` | Konektor Pro berikutnya per platform. Catatan riset: Threads API membatasi pembacaan balasan pada unggahan milik sendiri dan *keyword search* butuh persetujuan; Meta Content Library hanya untuk peneliti/pemeriksa fakta. Kebijakan API TikTok dan YouTube perlu dicek sebelum dijanjikan |
+| Pengambilan data Pro | `backend/xapi.py`: tweet lookup (public_metrics, author) + recent search `conversation_id:` hingga 200 balasan; diuji dengan `mock_x_api.py` | Ajukan akses X API "Public Utility" (gratis untuk aplikasi kepentingan publik); tambah Threads API setelah izin keyword search |
 | Konten | Regex dan daftar kata | IndoBERT dilatih dengan dataset Mafindo |
 | Komentar | Daftar kata, 5 kelas (ironi dicek paling dulu) | IndoBERT untuk sikap dan ironi; label awal dari LLM lalu dikoreksi tim |
-| Profil akun | Hanya terisi di halaman demo (X tidak menampilkan pengikut di halaman unggahan) | Data dari platform |
-| Jejak gambar | SerpAPI Google Lens (butuh API key), hanya mode mendalam | pHash + CLIP, cari versi asli, perbandingan piksel |
+| Profil akun | Kosong di tier Gratis (tidak terlihat di screenshot); terisi di tier Pro dari X API | Data dari platform |
+| Jejak gambar | SerpAPI Google Lens (butuh API key), hanya tier Pro | pHash + CLIP, cari versi asli, perbandingan piksel |
 | Forensik gambar | Alat terpisah di `tools/tamper-detector`, **belum terhubung** ke ekstensi | Sinyal pendukung dalam jejak gambar |
-| OCR screenshot | **Belum ada** | Tesseract.js di peramban |
 | Verifikasi | Google Fact Check Tools API (butuh API key) | Sama |
 | Penggabungan skor | Rata-rata berbobot + aturan pengaman; ambang 0,55 / 0,30 | LightGBM + SHAP |
 | Kalimat alasan | Templat dari aturan, **tanpa LLM** | LLM hanya merangkai 3 alasan teratas; tidak menentukan skor. Model LLM belum dipilih |
 
-Hasil uji di halaman demo: unggahan hoaks fiktif mendapat **Risiko TINGGI** (5 dari 7 sinyal); unggahan media fiktif mendapat **Risiko RENDAH**. Cek mendalam memuat balasan tambahan lalu memperbarui hasil.
+Hasil uji end-to-end di Chromium (6 Des):
+
+| Skenario | Hasil |
+| --- | --- |
+| Gratis, cek cepat, unggahan hoaks fiktif | Risiko TINGGI, 1 screenshot, 2 komentar terbaca, ± 1 dtk |
+| Gratis, cek mendalam (pool 4 screenshot) | Risiko TINGGI, 20 komentar terbaca, 3 saksi lokasi membantah, ± 4 dtk |
+| Gratis, unggahan media fiktif | Risiko RENDAH |
+| Pro (server X API tiruan) | Risiko TINGGI, 160 balasan, 5 dari 7 sinyal (profil akun ikut terisi) |
 
 ## 8. Jawaban yang perlu disiapkan untuk juri
 
 - **Apa bedanya dengan Kalimasada atau Circle to Search?** Alat itu bergantung pada bantahan atau informasi yang sudah ada di web. Telisik memakai sinyal penyebaran dan komentar, sehingga tetap memberi peringatan sebelum bantahan terbit.
-- **Apakah ini scraping?** Tidak. Ekstensi hanya membaca halaman yang sedang dibuka pengguna, saat pengguna menekan pintasan. Cek mendalam dibatasi 200 komentar dan hanya atas permintaan pengguna.
+- **Apakah ini scraping?** Tidak. Tier Gratis tidak membaca isi halaman dan tidak menggulir otomatis; yang diproses hanya screenshot yang diambil pengguna sendiri, sama seperti pengguna mengirim screenshot ke chatbot cek fakta. Tier Pro memakai X API resmi sesuai Ketentuan Layanan X.
+- **Kalau bukan di X?** Tier Gratis jalan di platform apa pun karena hanya membaca screenshot. Tier Pro ditambah per platform, mengikuti izin API resminya.
+- **Kenapa ada tier berbayar?** Akses X API dikenai biaya per data yang dibaca (± US$1 untuk satu cek dengan 200 balasan). Tier Pro menutup biaya itu; publik tetap bisa memakai tier Gratis.
 - **Hoaks banyak beredar di HP dan WhatsApp, kenapa desktop?** MVP dimulai di desktop agar bisa membaca data halaman. Tangkapan layar dari ponsel bisa diperiksa lewat OCR, dan versi Android ada di roadmap.
 - **Bagaimana dengan positif palsu?** Ambang konservatif, keluaran berupa tingkat risiko, dan tombol "hasil ini keliru".
 - **Kenapa tidak memberi label hoaks?** Status hoaks, terutama pada isu sensitif seperti Papua, bisa diperdebatkan. Label resmi tetap merujuk lembaga cek fakta.
@@ -103,6 +114,9 @@ Hasil uji di halaman demo: unggahan hoaks fiktif mendapat **Risiko TINGGI** (5 d
 - [ ] Pilih satu LLM secara spesifik di proposal (mis. API komersial untuk MVP, dievaluasi ke model terbuka di tahap skala).
 - [ ] Rekam video demo memakai halaman di `demo/` atau `demo-online/`.
 - [ ] Siapkan Surat Orisinalitas bermaterai.
+- [x] Pisahkan tier Gratis (screenshot + OCR + pool) dan Pro (X API) di kode.
+- [ ] Perbarui proposal (3.1 mode, 5 wireframe, 6 rencana data, 7.4 keterbatasan, 7.6 biaya) dan lean canvas (revenue stream & cost: tier Pro, biaya X API).
+- [ ] Perbarui `demo-online/` agar menampilkan pool screenshot dan pilihan tier.
 - [ ] Cek ulang format semua berkas sesuai guidebook.
 
 ## 10. Peta repositori
@@ -112,8 +126,11 @@ Hasil uji di halaman demo: unggahan hoaks fiktif mendapat **Risiko TINGGI** (5 d
 | `README.md` | Cara menjalankan di macOS, Linux, dan Windows |
 | `laporan/` | Proposal (`.docx`, `.pdf`), Lean Canvas (`.png`, `.pdf`), `survei.md` |
 | `backend/scoring.py` | Seluruh aturan sinyal dan penggabungan skor |
-| `backend/main.py` | API FastAPI, cek fakta, penelusuran gambar |
-| `extension/` | Ekstensi Chrome: `content.js` membaca halaman dan menampilkan notifikasi |
+| `backend/main.py` | API FastAPI: `/analyze/gratis`, `/analyze/pro`, `/analyze`; cek fakta, penelusuran gambar |
+| `backend/ocr.py` | Tier Gratis: OCR screenshot, ekstraksi unggahan dan komentar, gabung pool |
+| `backend/xapi.py` | Tier Pro: X API v2 |
+| `backend/mock_x_api.py` | Server X API tiruan (data fiktif) untuk uji dan video demo |
+| `extension/` | Ekstensi Chrome: `background.js` (screenshot, pool, panggil API), `content.js` (hanya notifikasi), `popup` (pilih tier) |
 | `demo/` | Halaman uji meniru X (konten fiktif); jalankan dengan `python -m http.server 8080` |
 | `demo-online/index.html` | Demo satu file tanpa backend; skor dihitung di peramban dengan aturan yang sama |
 | `tools/tamper-detector/` | Prototipe deteksi gambar ditimpa (Streamlit) |
@@ -130,5 +147,7 @@ Hasil uji di halaman demo: unggahan hoaks fiktif mendapat **Risiko TINGGI** (5 d
 8. Shu dkk. (2019). dEFEND: Explainable fake news detection. *KDD*. https://pike.psu.edu/publications/kdd19.pdf
 9. Guess, Nagler & Tucker (2019). Prevalence and predictors of fake news dissemination on Facebook. *Science Advances*. https://pmc.ncbi.nlm.nih.gov/articles/6326755
 10. Dataset fakenews-mafindo (Hugging Face). https://huggingface.co/datasets/nlp-brin-id/fakenews-mafindo
+
+11. X Developer Platform: ketentuan layanan (larangan scraping) dan harga X API pay-per-use.
 
 Daftar pustaka lengkap (19 sumber) ada di proposal.
