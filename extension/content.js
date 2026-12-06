@@ -56,11 +56,11 @@ if (!window.__telisik) {
   }
 
   function sumber(h) {
-    if (h.tier === "pro") return `Pro · API resmi ${h.platform === "x" ? "X" : h.platform} · ${h.jumlah_komentar_dibaca} balasan dibaca`;
-    if (h.tier === "gratis") {
-      return `Gratis · dari ${h.jumlah_screenshot} screenshot · ${h.jumlah_komentar_dibaca} komentar terbaca`;
-    }
-    return "";
+    const jalur = h.sumber_data === "api"
+      ? `API resmi ${h.platform === "x" ? "X" : h.platform} · ${h.jumlah_komentar_dibaca} balasan dibaca`
+      : `dari ${h.jumlah_screenshot} screenshot · ${h.jumlah_komentar_dibaca} komentar terbaca`;
+    if (h.tier === "pro") return `Pro · ${jalur} · sisa kuota ${h.kuota.sisa}/${h.kuota.batas}`;
+    return `Gratis · ${jalur}`;
   }
 
   function tampilHasil(h) {
@@ -69,7 +69,7 @@ if (!window.__telisik) {
       : `<div class="baris" title="${esc(s.alasan)}"><span>${esc(s.nama)}</span>
            <div class="bar"><div class="isi" style="width:${Math.round(s.skor * 100)}%"></div></div></div>`
     ).join("");
-    const bisaDalam = h.tier === "gratis" && h.mode === "cepat";
+    const bisaDalam = h.mode === "cepat";
     kotak().innerHTML = GAYA + `
       <div class="t" role="alert">
         <div class="nama">Telisik ${h.mode === "mendalam" ? "· hasil mendalam" : ""}</div>
@@ -95,10 +95,11 @@ if (!window.__telisik) {
   }
 
   // panel pool screenshot (cek mendalam tier Gratis)
-  function tampilPool({ jumlah, batas, thumbs, pesan }) {
+  function tampilPool({ tier, jumlah, batas, thumbs, pesan }) {
+    const pro = tier === "pro";
     kotak().innerHTML = GAYA + `
       <div class="t" role="dialog" aria-label="Pool screenshot komentar">
-        <div class="nama">Telisik · cek mendalam (Gratis)</div>
+        <div class="nama">Telisik · cek mendalam (${pro ? "Pro" : "Gratis"})</div>
         <div class="kecil">Gulir sendiri ke bagian komentar, lalu tambahkan screenshot satu per satu.
           Telisik hanya membaca apa yang kamu screenshot.</div>
         <div style="margin-top:8px"><span class="jumlah">${jumlah}</span> / ${batas} screenshot komentar</div>
@@ -106,7 +107,7 @@ if (!window.__telisik) {
         <div class="pesan" role="status">${esc(pesan || "")}</div>
         <div class="tombol">
           <button id="tambah" ${jumlah >= batas ? "disabled" : ""}>Tambah screenshot</button>
-          <button id="analisis" class="utama" ${jumlah ? "" : "disabled"}>Analisis${jumlah ? ` (${jumlah})` : ""}</button>
+          <button id="analisis" class="utama" ${jumlah ? "" : "disabled"}>Analisis${jumlah ? ` (${jumlah})` : ""}${pro ? " · 1 kuota" : ""}</button>
         </div>
         <div class="tombol">
           <button id="kosong" ${jumlah ? "" : "disabled"}>Kosongkan</button>
@@ -118,7 +119,7 @@ if (!window.__telisik) {
     root.getElementById("analisis").onclick = () => minta("analisis-pool");
     root.getElementById("kosong").onclick = () => {
       minta("kosongkan-pool");
-      tampilPool({ jumlah: 0, batas, thumbs: [], pesan: "Pool dikosongkan." });
+      tampilPool({ tier, jumlah: 0, batas, thumbs: [], pesan: "Pool dikosongkan." });
     };
     root.getElementById("tutup").onclick = tutup;
   }

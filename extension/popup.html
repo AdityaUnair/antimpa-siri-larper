@@ -22,14 +22,18 @@
 </head>
 <body>
   <h1>Telisik</h1>
-  <p>Buka satu unggahan (X, Threads, Instagram, Facebook, dll.), lalu tekan <b>Alt + Shift + T</b> atau tombol di bawah.</p>
+  <p>Buka satu unggahan (X, Threads, Instagram, Facebook, dll.), lalu tekan <b>Alt + Shift + T</b> atau tombol di bawah. Cek cepat selalu gratis.</p>
 
   <fieldset>
     <legend>Mode</legend>
     <label><input type="radio" name="tier" value="gratis"> Gratis
-      <small>Semua platform. Dari screenshot layar; komentar tambahan lewat pool screenshot (maks. 10).</small></label>
+      <small>Cek cepat dari screenshot layar. Cek mendalam lewat pool screenshot komentar (maks. 10).</small></label>
     <label><input type="radio" name="tier" value="pro"> Pro
-      <small>Lewat API resmi platform: profil akun dan hingga 200 balasan. Tersedia untuk X; platform lain otomatis memakai mode Gratis.</small></label>
+      <small>Kuota cek mendalam per bulan, berlaku di semua platform. Memakai API resmi bila tersedia (X: profil akun + hingga 200 balasan); platform lain lewat pool hingga 30 screenshot.</small></label>
+    <div id="pro" hidden>
+      <input id="kode" placeholder="Kode langganan Pro" style="width:100%;box-sizing:border-box;font:inherit;padding:6px;margin-top:4px;border:1px solid #8a8f98;border-radius:6px">
+      <p id="kuota"></p>
+    </div>
   </fieldset>
   <p id="server">Memeriksa server…</p>
 

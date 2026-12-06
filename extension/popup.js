@@ -1,4 +1,4 @@
-// popup.js — pilihan tier, tombol manual, dan ringkasan hasil terakhir.
+// popup.js — pilihan tier, kode langganan Pro, sisa kuota, tombol manual, hasil terakhir.
 
 const SERVER = "http://localhost:8000";
 
@@ -12,31 +12,50 @@ document.getElementById("dalam").onclick = () => minta("cek-mendalam");
 
 // ------------------------------------------------------------- tier
 const radio = [...document.querySelectorAll('input[name="tier"]')];
-function aturLabel(tier) {
-  document.getElementById("dalam").textContent =
-    tier === "pro" ? "Cek mendalam (API resmi, hingga 200 balasan)" : "Cek mendalam (pool screenshot komentar)";
+const kode = document.getElementById("kode");
+const tierAktif = () => radio.find(r => r.checked)?.value || "gratis";
+
+function aturTampilan() {
+  const pro = tierAktif() === "pro";
+  document.getElementById("pro").hidden = !pro;
+  document.getElementById("dalam").textContent = pro ? "Cek mendalam (1 kuota Pro)" : "Cek mendalam (pool screenshot)";
 }
-chrome.storage.local.get("tier", ({ tier = "gratis" }) => {
+
+chrome.storage.local.get(["tier", "kodePro"], ({ tier = "gratis", kodePro = "" }) => {
   radio.forEach(r => (r.checked = r.value === tier));
-  aturLabel(tier);
+  kode.value = kodePro;
+  aturTampilan();
+  cekKuota();
 });
 radio.forEach(r => (r.onchange = () => {
   chrome.storage.local.set({ tier: r.value });
-  aturLabel(r.value);
-  cekServer();
+  aturTampilan();
+  cekKuota();
 }));
+kode.onchange = () => chrome.storage.local.set({ kodePro: kode.value.trim() }).then(cekKuota);
 
-// ----------------------------------------------------- status server
+// ------------------------------------------------- server dan kuota
 async function cekServer() {
   const el = document.getElementById("server");
   try {
     const s = await (await fetch(SERVER + "/")).json();
-    const pro = radio.find(r => r.checked)?.value === "pro";
-    el.textContent = pro && !s.pro
-      ? "Server terhubung, tetapi mode Pro belum aktif (X_BEARER_TOKEN belum diisi)."
-      : "Server terhubung.";
+    const api = s.konektor_api.length ? `konektor API aktif: ${s.konektor_api.join(", ").toUpperCase()}` : "konektor API belum aktif";
+    el.textContent = `Server terhubung · ${api}.`;
   } catch {
     el.textContent = "Server tidak terhubung (localhost:8000).";
+  }
+}
+
+async function cekKuota() {
+  const el = document.getElementById("kuota");
+  if (tierAktif() !== "pro") return;
+  if (!kode.value.trim()) { el.textContent = "Isi kode langganan untuk memakai kuota Pro."; return; }
+  try {
+    const r = await fetch(SERVER + "/kuota", { headers: { "X-Telisik-Key": kode.value.trim() } });
+    const k = await r.json();
+    el.textContent = r.ok ? `Sisa kuota bulan ini: ${k.sisa} dari ${k.batas} cek mendalam.` : k.detail;
+  } catch {
+    el.textContent = "";
   }
 }
 cekServer();

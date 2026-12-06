@@ -40,7 +40,7 @@ Tim SIRI LARPER: Aulia Rachmat Aditya, Yesa Giventta Putra, Greg Ezra Sebastian 
 | Deteksi gambar ditimpa | Dipertahankan hanya sebagai sinyal pendukung | Supaya fokus produk tetap pada hoaks |
 | Model bisnis | Tier Gratis untuk publik; tier Pro berbayar (menutup biaya X API); pendapatan juga dari langganan dasbor (Diskominfo daerah, humas instansi, media, desk cek fakta), API per pemeriksaan, hibah/CSR | Komdigi diposisikan sebagai mitra data dan distribusi, bukan pembayar utama, agar independensi terjaga |
 | Pintasan | Alt + Shift + T | Ctrl + Shift + T sudah dipakai Chrome untuk membuka tab yang tertutup |
-| Akses data (6 Des) | **Dua tier.** Gratis: hanya screenshot yang diambil pengguna, dibaca OCR; cek mendalam lewat *pool* screenshot komentar (maks. 10) yang diisi pengguna sendiri. Pro: API resmi per platform, dimulai dari X API v2 (unggahan, profil, hingga 200 balasan); di platform tanpa konektor otomatis jatuh ke jalur Gratis | Ketentuan Layanan X melarang *scraping*/*crawling* dan otomatisasi peramban di luar API resmi. Versi lama (membaca DOM + menggulir otomatis 200 komentar) termasuk *scraping* dan berisiko akun diblokir |
+| Akses data (6 Des) | **Dua tier, keduanya untuk semua platform.** Cek cepat selalu gratis (1 screenshot + OCR). Cek mendalam Gratis: *pool* screenshot komentar yang diisi pengguna (maks. 10). Cek mendalam Pro: **kuota umum** (1 cek = 1 kuota, platform apa pun); sumber data dipilih otomatis, API resmi bila ada konektor (sekarang X), selain itu *pool* hingga 30 screenshot | Ketentuan Layanan X melarang *scraping*/*crawling* dan otomatisasi peramban di luar API resmi; versi lama (membaca DOM + menggulir otomatis 200 komentar) termasuk *scraping*. Kuota umum dipilih agar paket Pro mudah dipahami dan tidak terikat satu platform |
 
 ## 5. Studi kasus: hoaks Kendari–Papua (Desember 2026)
 
@@ -74,7 +74,7 @@ Tim SIRI LARPER: Aulia Rachmat Aditya, Yesa Giventta Putra, Greg Ezra Sebastian 
 | Komponen | Prototipe sekarang | Rencana di proposal |
 | --- | --- | --- |
 | Pengambilan data Gratis | `chrome.tabs.captureVisibleTab` atas tindakan pengguna, OCR Tesseract (`ind+eng`) di `backend/ocr.py`; pool maks. 10 screenshot, komentar duplikat dibuang | Tesseract.js di peramban agar screenshot tidak perlu dikirim ke server |
-| Platform | Gratis: semua platform (OCR tidak bergantung struktur halaman). Pro: hanya X; `KONEKTOR_PRO` di `backend/main.py` dan `adaKonektorPro` di `extension/background.js` | Konektor Pro berikutnya per platform. Catatan riset: Threads API membatasi pembacaan balasan pada unggahan milik sendiri dan *keyword search* butuh persetujuan; Meta Content Library hanya untuk peneliti/pemeriksa fakta. Kebijakan API TikTok dan YouTube perlu dicek sebelum dijanjikan |
+| Platform dan kuota | Semua platform lewat jalur screenshot. Konektor API: X (`KONEKTOR_PRO` di `backend/main.py`, `adaKonektorApi` di `extension/background.js`). Kuota Pro di `backend/kuota.py` (file JSON + kode uji `demo-pro`, 100 cek/bulan) | Akun + pembayaran + basis data. Konektor berikutnya per platform. Catatan riset: Threads API membatasi pembacaan balasan pada unggahan milik sendiri dan *keyword search* butuh persetujuan; Meta Content Library hanya untuk peneliti/pemeriksa fakta. Kebijakan API TikTok dan YouTube perlu dicek sebelum dijanjikan |
 | Pengambilan data Pro | `backend/xapi.py`: tweet lookup (public_metrics, author) + recent search `conversation_id:` hingga 200 balasan; diuji dengan `mock_x_api.py` | Ajukan akses X API "Public Utility" (gratis untuk aplikasi kepentingan publik); tambah Threads API setelah izin keyword search |
 | Konten | Regex dan daftar kata | IndoBERT dilatih dengan dataset Mafindo |
 | Komentar | Daftar kata, 5 kelas (ironi dicek paling dulu) | IndoBERT untuk sikap dan ironi; label awal dari LLM lalu dikoreksi tim |
@@ -92,14 +92,17 @@ Hasil uji end-to-end di Chromium (6 Des):
 | Gratis, cek cepat, unggahan hoaks fiktif | Risiko TINGGI, 1 screenshot, 2 komentar terbaca, ± 1 dtk |
 | Gratis, cek mendalam (pool 4 screenshot) | Risiko TINGGI, 20 komentar terbaca, 3 saksi lokasi membantah, ± 4 dtk |
 | Gratis, unggahan media fiktif | Risiko RENDAH |
-| Pro (server X API tiruan) | Risiko TINGGI, 160 balasan, 5 dari 7 sinyal (profil akun ikut terisi) |
+| Pro, cek mendalam di X (server X API tiruan) | Risiko TINGGI, 160 balasan dari API, profil akun ikut terisi, sisa kuota 99/100 |
+| Pro, cek mendalam di platform tanpa konektor | *Pool* Pro (maks. 30), 4 screenshot, 20 komentar, sisa kuota 98/100 |
+| Pro, kode salah / kuota habis | Ditolak dengan pesan jelas; cek cepat tetap jalan |
 
 ## 8. Jawaban yang perlu disiapkan untuk juri
 
 - **Apa bedanya dengan Kalimasada atau Circle to Search?** Alat itu bergantung pada bantahan atau informasi yang sudah ada di web. Telisik memakai sinyal penyebaran dan komentar, sehingga tetap memberi peringatan sebelum bantahan terbit.
 - **Apakah ini scraping?** Tidak. Tier Gratis tidak membaca isi halaman dan tidak menggulir otomatis; yang diproses hanya screenshot yang diambil pengguna sendiri, sama seperti pengguna mengirim screenshot ke chatbot cek fakta. Tier Pro memakai X API resmi sesuai Ketentuan Layanan X.
-- **Kalau bukan di X?** Tier Gratis jalan di platform apa pun karena hanya membaca screenshot. Tier Pro ditambah per platform, mengikuti izin API resminya.
-- **Kenapa ada tier berbayar?** Akses X API dikenai biaya per data yang dibaca (± US$1 untuk satu cek dengan 200 balasan). Tier Pro menutup biaya itu; publik tetap bisa memakai tier Gratis.
+- **Kalau bukan di X?** Kedua tier jalan di platform apa pun. Kuota Pro berlaku umum; di platform yang belum punya konektor API, cek mendalam Pro memakai *pool* screenshot yang lebih besar. Konektor API ditambah bertahap mengikuti izin tiap platform.
+- **Kenapa ada tier berbayar?** Akses API resmi dikenai biaya (X: ± US$1 untuk satu cek dengan 200 balasan). Kuota Pro menutup biaya itu; publik tetap bisa memakai cek cepat dan cek mendalam Gratis.
+- **Catatan harga:** biaya per cek berbeda jauh antarplatform (X lewat API ± US$1; jalur screenshot hampir hanya biaya server). Harga kuota harus memperhitungkan campuran ini. Opsi: batasi balasan API (100 balasan ± US$0,5), ajukan akses X "Public Utility", atau kuota lebih kecil.
 - **Hoaks banyak beredar di HP dan WhatsApp, kenapa desktop?** MVP dimulai di desktop agar bisa membaca data halaman. Tangkapan layar dari ponsel bisa diperiksa lewat OCR, dan versi Android ada di roadmap.
 - **Bagaimana dengan positif palsu?** Ambang konservatif, keluaran berupa tingkat risiko, dan tombol "hasil ini keliru".
 - **Kenapa tidak memberi label hoaks?** Status hoaks, terutama pada isu sensitif seperti Papua, bisa diperdebatkan. Label resmi tetap merujuk lembaga cek fakta.
@@ -115,7 +118,7 @@ Hasil uji end-to-end di Chromium (6 Des):
 - [ ] Rekam video demo memakai halaman di `demo/` atau `demo-online/`.
 - [ ] Siapkan Surat Orisinalitas bermaterai.
 - [x] Pisahkan tier Gratis (screenshot + OCR + pool) dan Pro (X API) di kode.
-- [ ] Perbarui proposal (3.1 mode, 5 wireframe, 6 rencana data, 7.4 keterbatasan, 7.6 biaya) dan lean canvas (revenue stream & cost: tier Pro, biaya X API).
+- [ ] Perbarui proposal (3.1 mode, 5 wireframe, 6 rencana data, 7.4 keterbatasan, 7.6 biaya) dan lean canvas (revenue stream: kuota Pro umum lintas platform; cost: biaya API per cek).
 - [ ] Perbarui `demo-online/` agar menampilkan pool screenshot dan pilihan tier.
 - [ ] Cek ulang format semua berkas sesuai guidebook.
 
@@ -128,9 +131,10 @@ Hasil uji end-to-end di Chromium (6 Des):
 | `backend/scoring.py` | Seluruh aturan sinyal dan penggabungan skor |
 | `backend/main.py` | API FastAPI: `/analyze/gratis`, `/analyze/pro`, `/analyze`; cek fakta, penelusuran gambar |
 | `backend/ocr.py` | Tier Gratis: OCR screenshot, ekstraksi unggahan dan komentar, gabung pool |
-| `backend/xapi.py` | Tier Pro: X API v2 |
+| `backend/xapi.py` | Konektor X API v2 (tier Pro) |
+| `backend/kuota.py` | Kuota umum tier Pro (prototipe: file JSON) |
 | `backend/mock_x_api.py` | Server X API tiruan (data fiktif) untuk uji dan video demo |
-| `extension/` | Ekstensi Chrome: `background.js` (screenshot, pool, panggil API), `content.js` (hanya notifikasi), `popup` (pilih tier) |
+| `extension/` | Ekstensi Chrome: `background.js` (screenshot, pool, panggil API), `content.js` (hanya notifikasi), `popup` (pilih tier, kode Pro, sisa kuota) |
 | `demo/` | Halaman uji meniru X (konten fiktif); jalankan dengan `python -m http.server 8080` |
 | `demo-online/index.html` | Demo satu file tanpa backend; skor dihitung di peramban dengan aturan yang sama |
 | `tools/tamper-detector/` | Prototipe deteksi gambar ditimpa (Streamlit) |

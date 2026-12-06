@@ -2,14 +2,18 @@
 main.py — backend Telisik (FastAPI), dua tier.
 
     Gratis : POST /analyze/gratis  -> screenshot dari pengguna (cek cepat) + pool screenshot (cek mendalam), dibaca dengan OCR
-    Pro    : POST /analyze/pro     -> data dari API resmi platform; konektor yang tersedia: X (X API v2)
+    Pro    : POST /analyze/pro     -> cek mendalam dengan kuota umum (berlaku di semua platform).
+                                      Sumber data dipilih otomatis: API resmi bila platform punya
+                                      konektor (sekarang X), selain itu pool screenshot hingga 30.
+             GET  /kuota           -> sisa kuota Pro (header X-Telisik-Key)
     Umum   : POST /analyze         -> data yang sudah terstruktur (dipakai internal dan untuk pengujian)
 
 Jalankan:
     uvicorn main:app --reload --port 8000
 
 Variabel lingkungan opsional:
-    X_BEARER_TOKEN     -> mengaktifkan tier Pro (X API v2)
+    X_BEARER_TOKEN     -> mengaktifkan konektor X API v2 untuk tier Pro
+    KUOTA_PRO          -> kuota cek mendalam Pro per bulan (default 100), lihat kuota.py
     FACTCHECK_API_KEY  -> Google Fact Check Tools API
     SERPAPI_KEY        -> penelusuran gambar terbalik (Google Lens via SerpAPI), dipakai tier Pro
 """
@@ -20,10 +24,11 @@ import re
 import time
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import kuota
 from ocr import baca_layar, baca_pool, dari_data_url
 from scoring import (
     AKUN_SATIRE, NAMA_SINYAL, gabungkan, sinyal_akun, sinyal_dari_eksternal,
@@ -46,7 +51,7 @@ def platform_dari_url(url: str) -> str | None:
 
 FACTCHECK_API_KEY = os.getenv("FACTCHECK_API_KEY")
 SERPAPI_KEY = os.getenv("SERPAPI_KEY")
-BATAS_POOL = 10
+BATAS_POOL = {"gratis": 10, "pro": 30}
 
 app = FastAPI(title="Telisik API", version="0.2")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -77,6 +82,8 @@ class PermintaanGratis(BaseModel):
 
 class PermintaanPro(BaseModel):
     url: str
+    layar: str | None = None     # dipakai bila platform belum punya konektor API
+    pool: list[str] = []
 
 
 # ------------------------------------------------------ verifikasi eksternal
@@ -166,7 +173,7 @@ async def nilai(u: Unggahan, telusuri_gambar: bool = False) -> dict:
 # ----------------------------------------------------------------- endpoint
 @app.get("/")
 def cek_server():
-    return {"status": "ok", "pro": bool(os.getenv("X_BEARER_TOKEN")), "pro_platform": list(KONEKTOR_PRO),
+    return {"status": "ok", "konektor_api": list(KONEKTOR_PRO) if os.getenv("X_BEARER_TOKEN") else [],
             "factcheck": bool(FACTCHECK_API_KEY), "gambar": bool(SERPAPI_KEY)}
 
 
@@ -175,43 +182,69 @@ async def analyze(u: Unggahan):
     return await nilai(u, telusuri_gambar=u.mode == "mendalam")
 
 
-@app.post("/analyze/gratis")
-async def analyze_gratis(p: PermintaanGratis):
+async def nilai_screenshot(tier: str, mode: str, url: str, layar_b64: str, pool_b64: list[str]) -> dict:
+    """Jalur screenshot (OCR), dipakai tier Gratis dan tier Pro di platform tanpa konektor API."""
     t0 = time.time()
-    if len(p.pool) > BATAS_POOL:
-        raise HTTPException(400, f"Pool maksimal {BATAS_POOL} screenshot.")
+    if len(pool_b64) > BATAS_POOL[tier]:
+        raise HTTPException(400, f"Pool maksimal {BATAS_POOL[tier]} screenshot.")
     try:
-        layar = await asyncio.to_thread(baca_layar, dari_data_url(p.layar))
+        layar = await asyncio.to_thread(baca_layar, dari_data_url(layar_b64))
         komentar = list(layar["komentar"])
-        if p.mode == "mendalam" and p.pool:
-            gambar_pool = [dari_data_url(s) for s in p.pool]
+        if mode == "mendalam" and pool_b64:
+            gambar_pool = [dari_data_url(s) for s in pool_b64]
             tambahan = await asyncio.to_thread(baca_pool, gambar_pool, layar["teks"])
             komentar += [k for k in tambahan if k not in komentar]
     except Exception as e:
         raise HTTPException(422, f"Screenshot tidak bisa dibaca: {e}")
-
     if not layar["teks"]:
         raise HTTPException(422, "Teks unggahan tidak terbaca dari screenshot.")
 
-    u = Unggahan(mode=p.mode, url=p.url, teks=layar["teks"], handle=layar["handle"], nama=layar["nama"],
+    u = Unggahan(mode=mode, url=url, teks=layar["teks"], handle=layar["handle"], nama=layar["nama"],
                  suka=layar["suka"], dibagikan=layar["dibagikan"], jumlah_komentar=layar["jumlah_komentar"],
                  komentar=komentar, tautan=layar.get("tautan", []))
     hasil = await nilai(u)
-    hasil.update({"tier": "gratis", "jumlah_screenshot": 1 + (len(p.pool) if p.mode == "mendalam" else 0),
+    hasil.update({"tier": tier, "sumber_data": "screenshot",
+                  "jumlah_screenshot": 1 + (len(pool_b64) if mode == "mendalam" else 0),
                   "teks_terbaca": layar["teks"], "waktu_detik": round(time.time() - t0, 2)})
     return hasil
 
 
-@app.post("/analyze/pro")
-async def analyze_pro(p: PermintaanPro):
-    t0 = time.time()
-    platform = platform_dari_url(p.url)
-    if platform not in KONEKTOR_PRO:
-        raise HTTPException(400, f"Tier Pro belum mendukung {platform or 'platform ini'}. Gunakan tier Gratis (screenshot).")
+@app.post("/analyze/gratis")
+async def analyze_gratis(p: PermintaanGratis):
+    return await nilai_screenshot("gratis", p.mode, p.url, p.layar, p.pool)
+
+
+@app.get("/kuota")
+def cek_kuota(x_telisik_key: str | None = Header(default=None)):
     try:
-        data = await KONEKTOR_PRO[platform](p.url)
-    except XApiError as e:
-        raise HTTPException(400, str(e))
-    hasil = await nilai(Unggahan(mode="mendalam", **data), telusuri_gambar=True)
-    hasil.update({"tier": "pro", "platform": platform, "waktu_detik": round(time.time() - t0, 2)})
+        return kuota.status(x_telisik_key)
+    except kuota.KuotaError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.post("/analyze/pro")
+async def analyze_pro(p: PermintaanPro, x_telisik_key: str | None = Header(default=None)):
+    """Cek mendalam Pro: 1 kuota, platform apa pun. Sumber data dipilih otomatis."""
+    t0 = time.time()
+    try:
+        kuota.pastikan_ada(x_telisik_key)
+    except kuota.KuotaError as e:
+        raise HTTPException(e.status, str(e))
+
+    platform = platform_dari_url(p.url)
+    if platform in KONEKTOR_PRO and os.getenv("X_BEARER_TOKEN"):
+        try:
+            data = await KONEKTOR_PRO[platform](p.url)
+        except XApiError as e:
+            raise HTTPException(400, str(e))
+        hasil = await nilai(Unggahan(mode="mendalam", **data), telusuri_gambar=True)
+        hasil.update({"sumber_data": "api"})
+    elif p.layar:
+        hasil = await nilai_screenshot("pro", "mendalam", p.url, p.layar, p.pool)
+    else:
+        raise HTTPException(400, "Platform ini belum punya konektor API. Kirim screenshot unggahan dan komentar.")
+
+    sisa = kuota.pakai(x_telisik_key)  # hanya dipotong bila pemeriksaan berhasil
+    hasil.update({"tier": "pro", "mode": "mendalam", "platform": platform, "kuota": sisa,
+                  "waktu_detik": round(time.time() - t0, 2)})
     return hasil

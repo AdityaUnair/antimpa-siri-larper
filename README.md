@@ -2,14 +2,15 @@
 
 Ekstensi peramban yang menilai **risiko hoaks** sebuah unggahan media sosial dalam satu pintasan (**Alt + Shift + T**). Telisik menilai isi unggahan, sumber, pola penyebaran, dan komentar, lalu menampilkan notifikasi tingkat risiko (rendah / sedang / tinggi) beserta tiga alasan utamanya. Penilaian risiko, bukan vonis: keputusan tetap di tangan pengguna.
 
-Ada dua tier:
+Ada dua tier, dan keduanya berlaku di **semua platform** (X, Threads, Instagram, Facebook, TikTok, YouTube, maupun screenshot grup WhatsApp):
 
-| Tier | Cara mendapatkan data | Cek cepat | Cek mendalam |
-| --- | --- | --- | --- |
-| **Gratis** (semua platform) | Screenshot layar yang diambil atas tindakan pengguna, dibaca dengan OCR (Tesseract). Ekstensi **tidak membaca isi halaman dan tidak menggulir otomatis**. | 1 screenshot layar | Pengguna menggulir sendiri ke komentar dan menambah screenshot satu per satu ke *pool* (maks. 10), lalu menekan **Analisis** |
-| **Pro** (per platform) | API resmi platform. Konektor yang sudah ada: **X API v2** (butuh `X_BEARER_TOKEN`). Di platform tanpa konektor, Telisik otomatis memakai jalur Gratis | Unggahan + profil akun + hingga 200 balasan | Sama, ditambah penelusuran gambar |
+| | Gratis | Pro |
+| --- | --- | --- |
+| **Cek cepat** | Gratis, tanpa batas: 1 screenshot layar, dibaca OCR (Tesseract) | Sama (tidak memotong kuota) |
+| **Cek mendalam** | Pengguna menggulir sendiri ke komentar dan menambah screenshot satu per satu ke *pool* (maks. 10) | **1 kuota umum per cek**, di platform mana pun. Sumber data dipilih otomatis: API resmi bila platform punya konektor (sekarang **X API v2**: profil akun + hingga 200 balasan), selain itu *pool* hingga 30 screenshot |
+| **Batas** | - | Kuota per bulan (prototipe: 100, atur dengan `KUOTA_PRO`) |
 
-Pemisahan ini dibuat karena platform seperti X melarang *scraping* dan otomatisasi peramban di luar API resmi. Jalur screenshot tidak bergantung pada struktur halaman, jadi bisa dipakai di X, Threads, Instagram, Facebook, TikTok, YouTube, maupun screenshot grup WhatsApp.
+Ekstensi **tidak membaca isi halaman dan tidak menggulir otomatis**; yang diproses hanya screenshot yang diambil atas tindakan pengguna, atau data dari API resmi. Ini karena platform seperti X melarang *scraping* dan otomatisasi peramban di luar API resmi.
 
 Proyek ini disiapkan untuk **Hackvidia, Arkavidia 11.0 ITB** oleh Tim SIRI LARPER:
 Aulia Rachmat Aditya · Yesa Giventta Putra · Greg Ezra Sebastian Sitorus · Joeang Ikhsan Putra.
@@ -21,7 +22,7 @@ Latar belakang, riwayat keputusan, status implementasi, dan pekerjaan yang tersi
 | Folder | Isi |
 | --- | --- |
 | `laporan/` | Proposal (`.docx` dan `.pdf`), Lean Canvas (`.png` dan `.pdf`), daftar pertanyaan survei |
-| `backend/` | API FastAPI: `scoring.py` (7 kelompok sinyal), `ocr.py` (tier Gratis), `xapi.py` (tier Pro), `mock_x_api.py` (X API tiruan untuk uji) |
+| `backend/` | API FastAPI: `scoring.py` (7 kelompok sinyal), `ocr.py` (jalur screenshot), `xapi.py` (konektor X API), `kuota.py` (kuota Pro), `mock_x_api.py` (X API tiruan untuk uji) |
 | `extension/` | Ekstensi Chrome (Manifest V3): pintasan, screenshot, pool screenshot, pilihan tier, notifikasi |
 | `demo/` | Dua halaman uji yang meniru struktur unggahan X (konten fiktif) |
 | `demo-online/` | Versi demo satu file yang berjalan tanpa backend dan tanpa ekstensi |
@@ -85,7 +86,7 @@ python3 -m http.server 8080      # Windows: python -m http.server 8080
 
 Jika pintasan tidak bekerja, atur ulang di `chrome://extensions/shortcuts`.
 
-### 4. Mencoba tier Pro tanpa token X (server tiruan)
+### 4. Mencoba tier Pro (tanpa token X, pakai server tiruan)
 
 ```bash
 cd backend
@@ -93,9 +94,11 @@ uvicorn mock_x_api:app --port 9000          # terminal ketiga
 X_BEARER_TOKEN=uji X_API_BASE=http://localhost:9000/2 uvicorn main:app --port 8000
 ```
 
-Di ekstensi pilih mode **Pro**, buka `http://localhost:8080/hoaks.html#/status/1234567890`, lalu tekan **Alt + Shift + T**. Dengan token sungguhan, cukup isi `X_BEARER_TOKEN` dan buka unggahan asli di x.com.
+1. Klik ikon Telisik, pilih **Pro**, isi kode langganan `demo-pro` (kode uji, atur dengan `KODE_PRO_DEMO`).
+2. Buka `http://localhost:8080/hoaks.html#/status/1234567890` (dianggap halaman X), tekan **Alt + Shift + T**, lalu **Cek mendalam**: data diambil dari API, sisa kuota berkurang 1.
+3. Buka `http://localhost:8080/berita.html` (dianggap platform tanpa konektor), klik **Cek mendalam**: muncul *pool* Pro (maks. 30), lalu **Analisis** memotong 1 kuota.
 
-Windows PowerShell: `$env:X_BEARER_TOKEN="uji"; $env:X_API_BASE="http://localhost:9000/2"`.
+Dengan token sungguhan, cukup isi `X_BEARER_TOKEN` dan buka unggahan asli di x.com. Windows PowerShell: `$env:X_BEARER_TOKEN="uji"; $env:X_API_BASE="http://localhost:9000/2"`.
 
 ### Sinyal opsional (butuh API key)
 
@@ -118,8 +121,8 @@ Versi ini adalah **MVP berbasis aturan** (lihat `backend/scoring.py`). Sesuai ro
 ## Batasan prototipe
 
 - **Tier Gratis:** jumlah pengikut dan umur akun tidak terlihat di screenshot, jadi sinyal profil akun kosong. Angka interaksi hanya terbaca bila tampil di layar. Akurasi OCR bergantung pada ukuran teks dan tema layar.
-- **Tier Pro:** pencarian balasan memakai *recent search* X API (7 hari terakhir), cocok untuk deteksi dini. Biaya baca sekitar US$0,005 per post dan US$0,010 per user, jadi satu cek dengan 200 balasan sekitar US$1.
-- Tier Pro baru punya konektor X. Platform lain (Threads, Instagram, Facebook, TikTok, YouTube) sudah bisa diperiksa lewat tier Gratis; konektor Pro-nya menyusul sesuai izin API masing-masing.
+- **Tier Pro:** kuota disimpan di `kuota.json` dengan kode langganan uji (belum ada akun dan pembayaran). Konektor X memakai *recent search* (7 hari terakhir), cocok untuk deteksi dini. Biaya baca X API sekitar US$0,005 per post dan US$0,010 per user, jadi satu cek dengan 200 balasan sekitar US$1; harga kuota Pro harus memperhitungkan ini.
+- Konektor API baru ada untuk X. Di platform lain, cek mendalam Pro memakai *pool* screenshot (30) sampai konektornya tersedia sesuai izin API masing-masing.
 - Seluruh konten di halaman demo dan server tiruan bersifat fiktif.
 
 ## Prototipe deteksi gambar ditimpa (opsional)
