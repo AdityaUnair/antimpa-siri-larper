@@ -5,6 +5,8 @@ Ekstensi peramban yang menilai **risiko hoaks** sebuah unggahan media sosial dal
 Proyek ini disiapkan untuk **Hackvidia, Arkavidia 11.0 ITB** oleh Tim SIRI LARPER:
 Aulia Rachmat Aditya · Yesa Giventta Putra · Greg Ezra Sebastian Sitorus · Joeang Ikhsan Putra.
 
+Latar belakang, riwayat keputusan, status implementasi, dan pekerjaan yang tersisa ada di [`CONTEXT.md`](CONTEXT.md).
+
 ## Isi repositori
 
 | Folder | Isi |
